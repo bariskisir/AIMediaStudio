@@ -1,13 +1,9 @@
-/**
- * Verifies generated media persistence and playable audio normalization.
- */
-
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import MediaAssetService from '../src/main/services/MediaAssetService'
-import StorageService from '../src/main/services/StorageService'
+import { SessionStore } from '../src/main/sessions/SessionStore'
 
 describe('MediaAssetService', () => {
   let root = ''
@@ -18,7 +14,7 @@ describe('MediaAssetService', () => {
 
   it('wraps raw PCM speech in a playable 24 kHz mono WAV container', async () => {
     root = await mkdtemp(join(tmpdir(), 'aimedia-assets-'))
-    const storage = new StorageService(root)
+    const storage = new SessionStore(root)
     await storage.initialize()
     const session = await storage.createSession()
     const service = new MediaAssetService(storage)
@@ -44,7 +40,7 @@ describe('MediaAssetService', () => {
 
   it('uses provider-reported PCM sample rate and channel layout', async () => {
     root = await mkdtemp(join(tmpdir(), 'aimedia-assets-'))
-    const storage = new StorageService(root)
+    const storage = new SessionStore(root)
     await storage.initialize()
     const session = await storage.createSession()
     const service = new MediaAssetService(storage)

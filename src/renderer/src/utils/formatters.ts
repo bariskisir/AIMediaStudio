@@ -1,7 +1,3 @@
-/**
- * Provides consistent date, price, and history formatting helpers.
- */
-
 import {
   getComparablePriceAmount,
   isCharacterPrice,
@@ -9,8 +5,8 @@ import {
   type ModelPrice,
 } from '@shared/openrouter'
 import type { SessionDocument, SessionSummary, TimeFormat } from '@shared/types'
+import type { TranslationKey } from '@renderer/i18n'
 
-/** Formats a stored ISO date with the preferred 12- or 24-hour clock. */
 export const formatDate = (isoDate: string, timeFormat: TimeFormat): string => {
   const date = new Date(isoDate)
   return new Intl.DateTimeFormat(undefined, {
@@ -20,10 +16,9 @@ export const formatDate = (isoDate: string, timeFormat: TimeFormat): string => {
   }).format(date)
 }
 
-/** Formats native media prices directly and token prices per one million tokens. */
 export const formatModelPrice = (
   price: ModelPrice | null,
-  translateUnit?: (key: string) => string,
+  translateUnit?: (key: TranslationKey) => string,
 ): string => {
   if (!price) return translateUnit?.('pricing.unavailable') ?? 'Pricing unavailable'
   const amount = getComparablePriceAmount(price)
@@ -38,29 +33,30 @@ export const formatModelPrice = (
             ? '1M output tokens'
             : '1M tokens'
       : price.unit
-  const unitKey = isCharacterPrice(price)
-    ? 'pricing.characters'
-    : isTokenPrice(price)
-      ? price.unit.toLocaleLowerCase('en-US').includes('video')
-        ? 'pricing.videoTokens'
-        : price.unit.toLocaleLowerCase('en-US').includes('input')
-          ? 'pricing.inputTokens'
-          : price.unit.toLocaleLowerCase('en-US').includes('output')
-            ? 'pricing.outputTokens'
-            : 'pricing.tokens'
-      : price.unit.toLocaleLowerCase('en-US').includes('image')
-        ? 'pricing.image'
-        : price.unit.toLocaleLowerCase('en-US') === 'second'
-          ? 'pricing.second'
-          : price.unit.toLocaleLowerCase('en-US') === 'hour'
-            ? 'pricing.hour'
-            : `pricing.${price.unit}`
+  const unitKey = (
+    isCharacterPrice(price)
+      ? 'pricing.characters'
+      : isTokenPrice(price)
+        ? price.unit.toLocaleLowerCase('en-US').includes('video')
+          ? 'pricing.videoTokens'
+          : price.unit.toLocaleLowerCase('en-US').includes('input')
+            ? 'pricing.inputTokens'
+            : price.unit.toLocaleLowerCase('en-US').includes('output')
+              ? 'pricing.outputTokens'
+              : 'pricing.tokens'
+        : price.unit.toLocaleLowerCase('en-US').includes('image')
+          ? 'pricing.image'
+          : price.unit.toLocaleLowerCase('en-US') === 'second'
+            ? 'pricing.second'
+            : price.unit.toLocaleLowerCase('en-US') === 'hour'
+              ? 'pricing.hour'
+              : `pricing.${price.unit}`
+  ) as TranslationKey
   const unit = translateUnit?.(unitKey) ?? fallbackUnit
   const variant = price.variant ? ` · ${price.variant}` : ''
   return `$${amount.toLocaleString(undefined, { maximumFractionDigits: 6 })} / ${unit}${variant}`
 }
 
-/** Converts one complete generation session to compact history metadata. */
 export const toSessionSummary = (session: SessionDocument): SessionSummary => ({
   id: session.id,
   title: session.title,

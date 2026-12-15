@@ -1,7 +1,3 @@
-/**
- * Validates local reference images and exposes only short-lived opaque tokens to the renderer.
- */
-
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
@@ -17,7 +13,6 @@ interface ReferenceRecord {
   size: number
 }
 
-/** Detects supported image content by magic bytes instead of trusting file extensions. */
 const detectImageType = (bytes: Uint8Array): string | null => {
   if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e) {
     return 'image/png'
@@ -41,7 +36,6 @@ const detectImageType = (bytes: Uint8Array): string | null => {
 export default class ReferenceImageService {
   private readonly records = new Map<string, ReferenceRecord>()
 
-  /** Registers validated native-dialog selections without returning their paths. */
   public async registerPaths(paths: string[], _kind: MediaKind): Promise<ReferenceImage[]> {
     let totalBytes = 0
     const references: ReferenceImage[] = []
@@ -70,12 +64,10 @@ export default class ReferenceImageService {
     return references
   }
 
-  /** Returns a validated path solely for the custom protocol handler. */
   public resolvePreviewPath(token: string): string | null {
     return this.records.get(token)?.path ?? null
   }
 
-  /** Copies references into their session and creates provider-ready data URLs. */
   public async claim(
     references: GenerationReference[],
     inputDirectory: string,
@@ -98,7 +90,6 @@ export default class ReferenceImageService {
     return claimed
   }
 
-  /** Releases selections that were removed before a generation was submitted. */
   public release(tokens: string[]): void {
     for (const token of tokens) this.records.delete(token)
   }

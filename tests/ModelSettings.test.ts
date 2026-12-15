@@ -1,10 +1,7 @@
-/**
- * Verifies renderer model ordering and capability-safe setting reconciliation.
- */
-
 import { describe, expect, it } from 'vitest'
 import { estimateTtsCost, type MediaModel } from '../src/shared/openrouter'
-import { DEFAULT_SETTINGS, type AppSettings } from '../src/shared/types'
+import { DEFAULT_SETTINGS } from '../src/shared/defaults'
+import type { AppSettings } from '../src/shared/types'
 import {
   createCompatibleModelPatch,
   createSessionSettingsPatch,
@@ -13,7 +10,6 @@ import {
 } from '../src/renderer/src/utils/modelSettings'
 import { formatModelPrice } from '../src/renderer/src/utils/formatters'
 
-/** Creates a complete media model fixture with focused test overrides. */
 const createModel = (overrides: Partial<MediaModel>): MediaModel => ({
   id: 'vendor/model',
   name: 'Model',

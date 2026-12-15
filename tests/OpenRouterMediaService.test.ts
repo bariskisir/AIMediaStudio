@@ -1,7 +1,3 @@
-/**
- * Verifies dedicated OpenRouter media request and response handling.
- */
-
 import { describe, expect, it, vi } from 'vitest'
 import OpenRouterMediaService from '../src/main/services/OpenRouterMediaService'
 

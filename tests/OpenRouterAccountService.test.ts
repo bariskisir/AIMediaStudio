@@ -1,7 +1,3 @@
-/**
- * Verifies OpenRouter credit validation and remaining-balance calculation.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import OpenRouterAccountService from '../src/main/services/OpenRouterAccountService'
 

@@ -1,14 +1,11 @@
-/** Verifies privacy-bounded Application Insights startup telemetry. */
-
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import TelemetryService from '@main/services/TelemetryService'
+import { TelemetryService } from '@main/telemetry/TelemetryService'
 
 const temporaryDirectories: string[] = []
 
-/** Creates an isolated durable data directory for one telemetry test. */
 const createDataRoot = async (): Promise<string> => {
   const directory = await mkdtemp(join(tmpdir(), 'aimediastudio-telemetry-'))
   temporaryDirectories.push(directory)

@@ -1,7 +1,3 @@
-/**
- * Serves application-owned media through a secure stream-capable custom protocol.
- */
-
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { extname } from 'node:path'
@@ -27,11 +23,9 @@ const MEDIA_CONTENT_TYPES: Record<string, string> = {
   '.wav': 'audio/wav',
 }
 
-/** Resolves an application-owned media MIME type from its persisted extension. */
 const contentTypeForPath = (path: string): string =>
   MEDIA_CONTENT_TYPES[extname(path).toLocaleLowerCase('en-US')] ?? 'application/octet-stream'
 
-/** Registers scheme privileges before Electron becomes ready. */
 export const registerMediaScheme = (): void => {
   protocol.registerSchemesAsPrivileged([
     {
@@ -42,13 +36,11 @@ export const registerMediaScheme = (): void => {
 }
 
 export default class MediaProtocolService {
-  /** Creates a resolver for durable outputs and short-lived reference previews. */
   public constructor(
     private readonly assets: MediaAssetService,
     private readonly references: ReferenceImageService,
   ) {}
 
-  /** Attaches the protocol to the same isolated session used by the renderer window. */
   public attach(electronSession: Session): void {
     if (electronSession.protocol.isProtocolHandled('aimedia')) {
       electronSession.protocol.unhandle('aimedia')
@@ -76,7 +68,6 @@ export default class MediaProtocolService {
     })
   }
 
-  /** Streams a complete asset or one Chromium-requested byte range with correct media headers. */
   private async serveAsset(request: Request, path: string): Promise<Response> {
     const details = await stat(path)
     const rangeHeader = request.headers.get('range')

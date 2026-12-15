@@ -1,7 +1,3 @@
-/**
- * Validates local STT audio and converts opaque selections into session-owned inputs.
- */
-
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
@@ -28,7 +24,6 @@ interface AudioRecord {
   size: number
 }
 
-/** Narrows one extension to the OpenRouter-supported audio format allowlist. */
 const parseAudioFormat = (path: string): AudioInputFormat | null => {
   const extension = extname(path).slice(1).toLocaleLowerCase('en-US')
   return AUDIO_INPUT_FORMATS.includes(extension as AudioInputFormat)
@@ -36,7 +31,6 @@ const parseAudioFormat = (path: string): AudioInputFormat | null => {
     : null
 }
 
-/** Checks common container signatures so renamed non-audio files cannot enter provider requests. */
 const hasAudioSignature = (bytes: Uint8Array, format: AudioInputFormat): boolean => {
   const ascii = (start: number, end: number): string =>
     String.fromCharCode(...bytes.slice(start, end))
@@ -49,7 +43,6 @@ const hasAudioSignature = (bytes: Uint8Array, format: AudioInputFormat): boolean
   return ascii(0, 3) === 'ID3' || (bytes[0] === 0xff && ((bytes[1] ?? 0) & 0xe0) === 0xe0)
 }
 
-/** Describes provider-ready bytes and the durable metadata attached to a session. */
 export interface ClaimedAudioInput {
   base64: string
   metadata: PersistedAudioInput
@@ -58,7 +51,6 @@ export interface ClaimedAudioInput {
 export default class AudioInputService {
   private readonly records = new Map<string, AudioRecord>()
 
-  /** Registers one native-dialog path and returns only renderer-safe metadata. */
   public async registerPath(path: string): Promise<AudioInputSelection> {
     const details = await stat(path)
     const format = parseAudioFormat(path)
@@ -81,7 +73,6 @@ export default class AudioInputService {
     return { token, name: record.name, mediaType: record.mediaType, format, size: record.size }
   }
 
-  /** Claims one transient selection, copies it into a session, and returns base64 provider input. */
   public async claimToken(token: string, inputDirectory: string): Promise<ClaimedAudioInput> {
     const record = this.records.get(token)
     if (!record) throw new Error('The selected audio file is no longer available.')
@@ -98,7 +89,6 @@ export default class AudioInputService {
     }
   }
 
-  /** Copies a durable STT input into a new session for immutable regeneration. */
   public async clonePersisted(
     sourcePath: string,
     input: PersistedAudioInput,
@@ -107,12 +97,10 @@ export default class AudioInputService {
     return this.copyAndRead(sourcePath, inputDirectory, input)
   }
 
-  /** Releases a selection removed before submission. */
   public release(token: string): void {
     this.records.delete(token)
   }
 
-  /** Creates a randomized session filename and reads only the copied durable file. */
   private async copyAndRead(
     sourcePath: string,
     inputDirectory: string,

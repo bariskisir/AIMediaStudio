@@ -1,7 +1,3 @@
-/**
- * Verifies byte-range parsing used for repeatable video playback and seeking.
- */
-
 import { describe, expect, it } from 'vitest'
 import { parseMediaByteRange } from '../src/main/services/MediaRange'
 

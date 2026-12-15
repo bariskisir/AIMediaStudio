@@ -1,7 +1,3 @@
-/**
- * Normalizes model ordering and provider defaults against live OpenRouter capabilities.
- */
-
 import {
   getComparablePriceAmount,
   getDisplayPrice,
@@ -28,7 +24,6 @@ import type {
   VideoGenerationOptions,
 } from '@shared/types'
 
-/** Returns enum values or a caller-provided normalized fallback for boolean capabilities. */
 export const getCapabilityValues = (
   model: MediaModel | undefined,
   key: string,
@@ -38,7 +33,6 @@ export const getCapabilityValues = (
   return descriptor?.type === 'enum' && descriptor.values.length ? descriptor.values : fallback
 }
 
-/** Returns one numeric capability range or a normalized caller fallback. */
 export const getCapabilityRange = (
   model: MediaModel | undefined,
   key: string,
@@ -48,11 +42,9 @@ export const getCapabilityRange = (
   return descriptor?.type === 'range' ? { min: descriptor.min, max: descriptor.max } : fallback
 }
 
-/** Returns true when the model title advertises a free tier, case-insensitively. */
 export const isFreeModel = (model: MediaModel): boolean =>
   model.name.toLocaleLowerCase('en-US').includes('free')
 
-/** Orders free-titled models first, then native per-image or per-second prices by price. */
 export const sortModelsByOutputPrice = (models: MediaModel[]): MediaModel[] =>
   [...models].sort((left, right) => {
     const leftFree = isFreeModel(left) ? 0 : 1
@@ -74,39 +66,32 @@ export const sortModelsByOutputPrice = (models: MediaModel[]): MediaModel[] =>
       : leftAmount - rightAmount
   })
 
-/** Selects the current value when supported, otherwise the first valid model value. */
 const compatibleValue = <Value>(current: Value, supported: Value[]): Value =>
   supported.includes(current) ? current : (supported[0] ?? current)
 
-/** Preserves an optional exact value only while the next model still advertises it. */
 const compatibleOptionalValue = (current: string, supported: string[]): string =>
   current && supported.includes(current) ? current : ''
 
-/** Clamps a numeric setting to a range capability while preserving integral request values. */
 const compatibleRange = (current: number, model: MediaModel, key: string): number => {
   const descriptor = model.capabilities[key]
   if (descriptor?.type !== 'range') return current
   return Math.round(Math.min(descriptor.max, Math.max(descriptor.min, current)))
 }
 
-/** Clamps decimal options without applying the integral media-option normalization. */
 const compatibleDecimalRange = (current: number, model: MediaModel, key: string): number => {
   const descriptor = model.capabilities[key]
   if (descriptor?.type !== 'range') return current
   return Math.min(descriptor.max, Math.max(descriptor.min, current))
 }
 
-/** Narrows provider strings to the application's normalized image option allowlist. */
 const allowedImageValues = <Value extends string>(
   values: string[],
   allowed: readonly Value[],
 ): Value[] => values.filter((value): value is Value => allowed.includes(value as Value))
 
-/** Returns the model's native TTS formats or the standard OpenRouter pairing. */
 export const getTtsResponseFormats = (model: MediaModel | undefined): TtsOutputFormat[] =>
   model?.supportedResponseFormats.length ? model.supportedResponseFormats : [...TTS_OUTPUT_FORMATS]
 
-/** Builds a complete nested patch whose values are valid for the selected model. */
 export const createCompatibleModelPatch = (
   kind: MediaKind,
   model: MediaModel,
@@ -228,7 +213,6 @@ export const createCompatibleModelPatch = (
   }
 }
 
-/** Builds only request options supported by the selected media model. */
 export const createSupportedGenerationOptions = (
   kind: MediaKind,
   model: MediaModel,
@@ -291,7 +275,6 @@ export const createSupportedGenerationOptions = (
   }
 }
 
-/** Converts one immutable session input snapshot back into editable composer defaults. */
 export const createSessionSettingsPatch = (item: GenerationItem): AppSettingsPatch => {
   if (item.kind === 'image') {
     const options = item.options as ImageGenerationOptions

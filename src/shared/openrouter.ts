@@ -1,7 +1,3 @@
-/**
- * Defines OpenRouter media model contracts shared by all application processes.
- */
-
 export const OPENROUTER_PROVIDER = 'openrouter' as const
 export const OPENROUTER_IMAGE_MODELS_URL = 'https://openrouter.ai/api/v1/images/models'
 export const OPENROUTER_VIDEO_MODELS_URL = 'https://openrouter.ai/api/v1/videos/models'
@@ -32,13 +28,11 @@ export type TtsOutputFormat = (typeof TTS_OUTPUT_FORMATS)[number]
 export type AudioInputFormat = (typeof AUDIO_INPUT_FORMATS)[number]
 export type MediaKind = (typeof MEDIA_KINDS)[number]
 
-/** Describes one typed request capability reported by OpenRouter. */
 export type CapabilityDescriptor =
   | { type: 'enum'; values: string[] }
   | { type: 'range'; min: number; max: number }
   | { type: 'boolean' }
 
-/** Preserves exact provider pricing without estimating across incompatible billing units. */
 export interface ModelPrice {
   amountUsd: number
   unit: string
@@ -46,7 +40,6 @@ export interface ModelPrice {
   variant?: string
 }
 
-/** Normalizes media discovery records for renderer selection controls. */
 export interface MediaModel {
   id: string
   name: string
@@ -66,7 +59,6 @@ export interface MediaModel {
   supportedResponseFormats: TtsOutputFormat[]
 }
 
-/** Returns the preferred native output price and then the cheapest price within that unit. */
 export const getDisplayPrice = (model: MediaModel): ModelPrice | null =>
   [...model.prices].sort((left, right) => {
     const priorityDifference =
@@ -75,19 +67,15 @@ export const getDisplayPrice = (model: MediaModel): ModelPrice | null =>
     return getComparablePriceAmount(left) - getComparablePriceAmount(right)
   })[0] ?? null
 
-/** Converts token-based prices to a comparable USD-per-million-token amount. */
 export const getComparablePriceAmount = (price: ModelPrice): number =>
   isTokenPrice(price) || isCharacterPrice(price) ? price.amountUsd * 1_000_000 : price.amountUsd
 
-/** Detects token and provider-specific media-token billing units. */
 export const isTokenPrice = (price: ModelPrice): boolean =>
   price.unit.toLocaleLowerCase('en-US').includes('token')
 
-/** Detects TTS input pricing that is easier to compare per one million characters. */
 export const isCharacterPrice = (price: ModelPrice): boolean =>
   price.unit.toLocaleLowerCase('en-US').includes('character')
 
-/** Estimates TTS input cost from the character price exposed by the live model catalog. */
 export const estimateTtsCost = (model: MediaModel, input: string): number | null => {
   const characterPrice = model.prices
     .filter((price) => price.billable === 'input_character' && isCharacterPrice(price))
@@ -95,7 +83,6 @@ export const estimateTtsCost = (model: MediaModel, input: string): number | null
   return characterPrice ? characterPrice.amountUsd * Array.from(input).length : null
 }
 
-/** Prioritizes native media output units before secondary and input-only billing units. */
 export const getModelPriceUnitPriority = (kind: MediaKind, price: ModelPrice): number => {
   const unit = price.unit.trim().toLocaleLowerCase('en-US')
   if (kind === 'tts') {

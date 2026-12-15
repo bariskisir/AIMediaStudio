@@ -1,17 +1,7 @@
-/**
- * Exposes a typed, capability-limited media-generation API to the sandboxed renderer.
- */
+import { type AIMediaStudioApi, IpcChannel } from '@shared/ipc'
+import type { AppErrorEvent, SessionUpdatedEvent, UpdateStateEvent } from '@shared/types'
+import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron'
 
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IpcChannel } from '@shared/IpcChannel'
-import type {
-  AIMediaStudioApi,
-  AppErrorEvent,
-  SessionUpdatedEvent,
-  UpdateStateEvent,
-} from '@shared/types'
-
-/** Subscribes to one approved main-process event and returns its cleanup callback. */
 const subscribe = <T>(channel: IpcChannel, listener: (payload: T) => void): (() => void) => {
   const handler = (_event: IpcRendererEvent, payload: T): void => listener(payload)
   ipcRenderer.on(channel, handler)
@@ -21,11 +11,10 @@ const subscribe = <T>(channel: IpcChannel, listener: (payload: T) => void): (() 
 const api: AIMediaStudioApi = {
   bootstrap: () => ipcRenderer.invoke(IpcChannel.AppBootstrap),
   saveSettings: (patch) => ipcRenderer.invoke(IpcChannel.SettingsSave, patch),
-  saveApiKey: (scope, apiKey) => ipcRenderer.invoke(IpcChannel.CredentialsSave, scope, apiKey),
-  getApiKey: (scope) => ipcRenderer.invoke(IpcChannel.CredentialsGet, scope),
-  deleteApiKey: (scope) => ipcRenderer.invoke(IpcChannel.CredentialsDelete, scope),
-  getApiBalance: (scope) => ipcRenderer.invoke(IpcChannel.CredentialsBalance, scope),
-  getModels: (kind, refresh) => ipcRenderer.invoke(IpcChannel.ModelsGet, kind, refresh),
+  saveApiKey: (apiKey) => ipcRenderer.invoke(IpcChannel.ApiKeySave, apiKey),
+  deleteApiKey: () => ipcRenderer.invoke(IpcChannel.ApiKeyDelete),
+  getApiBalance: () => ipcRenderer.invoke(IpcChannel.ApiKeyBalance),
+  getModels: (kind, refresh = false) => ipcRenderer.invoke(IpcChannel.ModelsGet, kind, refresh),
   selectReferenceImages: (kind) => ipcRenderer.invoke(IpcChannel.ReferencesSelect, kind),
   releaseReferenceImages: (tokens) => ipcRenderer.invoke(IpcChannel.ReferencesRelease, tokens),
   selectAudioInput: () => ipcRenderer.invoke(IpcChannel.AudioInputSelect),
@@ -42,6 +31,8 @@ const api: AIMediaStudioApi = {
     ipcRenderer.invoke(IpcChannel.MediaShowInFolder, { sessionId, assetId }),
   copyText: (text) => ipcRenderer.invoke(IpcChannel.ClipboardWrite, text),
   setAlwaysOnTop: (enabled) => ipcRenderer.invoke(IpcChannel.WindowAlwaysOnTop, enabled),
+  setWindowOpacity: (opacity) => ipcRenderer.invoke(IpcChannel.WindowSetOpacity, opacity),
+  getWindowOpacity: () => ipcRenderer.invoke(IpcChannel.WindowGetOpacity),
   minimizeWindow: () => ipcRenderer.invoke(IpcChannel.WindowMinimize),
   toggleMaximizeWindow: () => ipcRenderer.invoke(IpcChannel.WindowToggleMaximize),
   closeWindow: () => ipcRenderer.invoke(IpcChannel.WindowClose),

@@ -1,7 +1,3 @@
-/**
- * Verifies generation lifecycle classification used by global submission locking.
- */
-
 import { describe, expect, it } from 'vitest'
 import { isActiveGenerationStatus } from '../src/renderer/src/utils/generationStatus'
 

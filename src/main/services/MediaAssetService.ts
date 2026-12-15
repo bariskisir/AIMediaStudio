@@ -1,20 +1,15 @@
-/**
- * Owns generated output files and resolves assets without leaking absolute paths.
- */
-
 import { randomUUID } from 'node:crypto'
 import { mkdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { MediaAsset, PcmAudioFormat } from '@shared/types'
-import { httpFetch } from '../http/http.fetch'
-import type StorageService from './StorageService'
+import { httpFetch } from '../net/HttpClient'
+import type { SessionStore } from '../sessions/SessionStore'
 
 const PCM_SAMPLE_RATE = 24_000
 const PCM_CHANNELS = 1
 const PCM_BITS_PER_SAMPLE = 16
 const PCM_BIT_DEPTHS = [8, 16, 24, 32]
 
-/** Applies safe WAV defaults when a provider omits or misreports PCM parameters. */
 const normalizePcmFormat = (format?: PcmAudioFormat): PcmAudioFormat => ({
   sampleRate:
     format?.sampleRate && Number.isInteger(format.sampleRate) && format.sampleRate > 0
@@ -33,7 +28,6 @@ const normalizePcmFormat = (format?: PcmAudioFormat): PcmAudioFormat => ({
       : PCM_BITS_PER_SAMPLE,
 })
 
-/** Wraps raw PCM in a playable RIFF/WAVE container using the provider's sample layout. */
 const wrapPcmAsWav = (bytes: Uint8Array, format?: PcmAudioFormat): Uint8Array => {
   const { sampleRate, channels, bitsPerSample } = normalizePcmFormat(format)
   const blockAlign = channels * (bitsPerSample / 8)
@@ -78,10 +72,8 @@ const MIME_EXTENSIONS: Record<string, string> = {
 }
 
 export default class MediaAssetService {
-  /** Creates a media writer backed by validated session storage paths. */
-  public constructor(private readonly storage: StorageService) {}
+  public constructor(private readonly storage: SessionStore) {}
 
-  /** Saves one base64 image result and returns renderer-safe asset metadata. */
   public async saveBase64(
     sessionId: string,
     base64: string,
@@ -93,7 +85,6 @@ export default class MediaAssetService {
     return this.saveBytes(sessionId, bytes, mediaType, `image-${index + 1}`)
   }
 
-  /** Saves one generated speech payload with a stable randomized filename. */
   public async saveAudio(
     sessionId: string,
     bytes: Uint8Array,
@@ -107,7 +98,6 @@ export default class MediaAssetService {
     return this.saveBytes(sessionId, bytes, mediaType, 'speech')
   }
 
-  /** Downloads one completed video URL through authenticated or unsigned transport. */
   public async downloadVideo(
     sessionId: string,
     url: string,
@@ -134,7 +124,6 @@ export default class MediaAssetService {
     )
   }
 
-  /** Resolves an asset path only when it belongs to the requested session document. */
   public async resolveAsset(sessionId: string, assetId: string): Promise<string> {
     const session = await this.storage.getSession(sessionId)
     const asset = session.item?.assets.find((candidate) => candidate.id === assetId)
@@ -142,7 +131,6 @@ export default class MediaAssetService {
     return this.storage.resolveAssetPath(sessionId, asset.fileName)
   }
 
-  /** Writes one generated payload to the private output directory. */
   private async saveBytes(
     sessionId: string,
     bytes: Uint8Array,

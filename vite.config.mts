@@ -1,7 +1,3 @@
-/**
- * Builds the Electron main, preload, and React renderer processes with Vite.
- */
-
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -10,7 +6,6 @@ import { notBundle } from 'vite-plugin-electron/plugin'
 
 const repositoryRoot = resolve('.')
 
-/** Starts Electron from the repository root without weakening its sandbox flags. */
 const startElectron = async ({
   startup,
 }: {

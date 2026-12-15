@@ -1,7 +1,3 @@
-/**
- * Coordinates parallel media jobs while persisting every lifecycle transition.
- */
-
 import { randomUUID } from 'node:crypto'
 import {
   IMAGE_TRANSPARENCY_FORMATS,
@@ -14,7 +10,6 @@ import type {
   GenerationItem,
   GenerationStatus,
   ImageGenerationOptions,
-  MediaKind,
   SessionDocument,
   SessionUpdatedEvent,
   SttGenerationOptions,
@@ -22,16 +17,16 @@ import type {
   VideoGenerationOptions,
 } from '@shared/types'
 import { toActionableVideoError } from '@shared/video'
-import type CredentialService from './CredentialService'
+import type { CredentialStore } from '../credentials/CredentialStore'
+import type { AppLogger } from '../logging/Logger'
+import type { SessionStore } from '../sessions/SessionStore'
+import { toSessionSummary } from '../sessions/SessionStore'
 import type AudioInputService from './AudioInputService'
 import type { ClaimedAudioInput } from './AudioInputService'
-import type LoggerService from './LoggerService'
 import type MediaAssetService from './MediaAssetService'
 import type OpenRouterCatalogService from './OpenRouterCatalogService'
 import type OpenRouterMediaService from './OpenRouterMediaService'
 import type ReferenceImageService from './ReferenceImageService'
-import type StorageService from './StorageService'
-import { toSessionSummary } from './StorageService'
 
 interface GenerationEvents {
   onUpdated(event: SessionUpdatedEvent): void
@@ -39,26 +34,24 @@ interface GenerationEvents {
 }
 
 export default class GenerationService {
-  /** Creates a generation coordinator with independently scoped credentials. */
   public constructor(
-    private readonly storage: StorageService,
-    private readonly credentials: Record<MediaKind, CredentialService>,
+    private readonly storage: SessionStore,
+    private readonly credentials: CredentialStore,
     private readonly catalog: OpenRouterCatalogService,
     private readonly references: ReferenceImageService,
     private readonly audioInputs: AudioInputService,
     private readonly assets: MediaAssetService,
     private readonly openRouter: OpenRouterMediaService,
     private readonly events: GenerationEvents,
-    private readonly logger: LoggerService,
+    private readonly logger: AppLogger,
     private readonly pollingIntervalMs = 30_000,
   ) {}
 
-  /** Persists a new session immediately and runs its provider work in the background. */
   public async generate(request: GenerateRequest): Promise<SessionDocument> {
     const prompt = request.kind === 'stt' ? '' : request.prompt.trim()
     if (request.kind !== 'stt' && !prompt) throw new Error('A text input is required.')
-    const apiKey = await this.credentials[request.kind].getApiKey()
-    if (!apiKey) throw new Error(`Add an OpenRouter API key for ${request.kind} generation.`)
+    const apiKey = await this.credentials.getApiKey()
+    if (!apiKey) throw new Error('Add an OpenRouter API key before generating.')
     const models = await this.catalog.getModels(request.kind)
     const model = models.find((candidate) => candidate.id === request.modelId)
     if (!model) throw new Error('The selected model is no longer available.')
@@ -93,7 +86,6 @@ export default class GenerationService {
     return persisted
   }
 
-  /** Resumes durable video polling and marks interrupted synchronous submissions safely. */
   public async resumePendingJobs(): Promise<void> {
     const sessions = await this.storage.listSessions()
     await Promise.all(
@@ -105,7 +97,7 @@ export default class GenerationService {
         const item = session.item
         if (!item) return
         if (item.kind === 'video' && item.remoteJobId && item.pollingUrl) {
-          const apiKey = await this.credentials.video.getApiKey()
+          const apiKey = await this.credentials.getApiKey()
           if (apiKey) void this.pollVideo(session.id, item, apiKey)
           else
             await this.fail(session.id, item, 'The video API key is required to resume this job.')
@@ -120,7 +112,6 @@ export default class GenerationService {
     )
   }
 
-  /** Executes one image response or asynchronous video submission without blocking other jobs. */
   private async run(
     sessionId: string,
     item: GenerationItem,
@@ -211,7 +202,6 @@ export default class GenerationService {
     }
   }
 
-  /** Resolves a new opaque selection or clones a prior immutable STT session input. */
   private async resolveAudioInput(
     request: Extract<GenerateRequest, { kind: 'stt' }>,
     targetSessionId: string,
@@ -231,7 +221,6 @@ export default class GenerationService {
     )
   }
 
-  /** Polls a video until a terminal state, then downloads all completed outputs. */
   private async pollVideo(
     sessionId: string,
     initial: GenerationItem,
@@ -283,7 +272,6 @@ export default class GenerationService {
     await this.fail(sessionId, item, 'Video generation exceeded the maximum polling period.')
   }
 
-  /** Applies only options confirmed by the selected model's discovery record. */
   private filterOptions(request: GenerateRequest, model: MediaModel): GenerationItem['options'] {
     const supported = model.capabilities
     if (request.kind === 'image') {
@@ -440,7 +428,6 @@ export default class GenerationService {
     }
   }
 
-  /** Validates enum options against the model union before they reach the provider. */
   private enumOption(
     descriptor: CapabilityDescriptor | undefined,
     value: string | undefined,
@@ -453,7 +440,6 @@ export default class GenerationService {
     return value
   }
 
-  /** Persists one lifecycle transition and broadcasts the complete session. */
   private async update(
     sessionId: string,
     current: GenerationItem,
@@ -471,7 +457,6 @@ export default class GenerationService {
     return session
   }
 
-  /** Converts a provider failure into a durable terminal state, renderer event, and log entry. */
   private async fail(
     sessionId: string,
     item: GenerationItem,
@@ -491,7 +476,6 @@ export default class GenerationService {
     })
   }
 
-  /** Broadcasts synchronized document and summary forms. */
   private emitUpdated(session: SessionDocument): void {
     this.events.onUpdated({ session, summary: toSessionSummary(session) })
   }

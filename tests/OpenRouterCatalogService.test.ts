@@ -1,13 +1,9 @@
-/**
- * Verifies capability and price normalization from dedicated model discovery APIs.
- */
-
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import OpenRouterCatalogService from '../src/main/services/OpenRouterCatalogService'
-import type LoggerService from '../src/main/services/LoggerService'
+import type { AppLogger } from '../src/main/logging/Logger'
 
 describe('OpenRouterCatalogService', () => {
   let root = ''
@@ -49,7 +45,7 @@ describe('OpenRouterCatalogService', () => {
     })
     const logger = {
       warn: vi.fn(),
-    } as unknown as LoggerService
+    } as unknown as AppLogger
     const service = new OpenRouterCatalogService(root, logger, fetcher as typeof fetch)
     const models = await service.getModels('image')
     expect(models[0]?.supportedResolutions).toEqual(['1K', '2K'])
@@ -79,7 +75,7 @@ describe('OpenRouterCatalogService', () => {
           { status: 200 },
         ),
     )
-    const logger = { warn: vi.fn() } as unknown as LoggerService
+    const logger = { warn: vi.fn() } as unknown as AppLogger
     const service = new OpenRouterCatalogService(root, logger, fetcher as typeof fetch)
     const models = await service.getModels('video')
     expect(models[0]?.prices[0]).toMatchObject({
@@ -109,7 +105,7 @@ describe('OpenRouterCatalogService', () => {
           { status: 200 },
         ),
     )
-    const logger = { warn: vi.fn() } as unknown as LoggerService
+    const logger = { warn: vi.fn() } as unknown as AppLogger
     const models = await new OpenRouterCatalogService(
       root,
       logger,
@@ -161,7 +157,7 @@ describe('OpenRouterCatalogService', () => {
           { status: 200 },
         ),
     )
-    const logger = { warn: vi.fn() } as unknown as LoggerService
+    const logger = { warn: vi.fn() } as unknown as AppLogger
     const models = await new OpenRouterCatalogService(
       root,
       logger,
@@ -204,7 +200,7 @@ describe('OpenRouterCatalogService', () => {
         { status: 200 },
       )
     })
-    const logger = { warn: vi.fn() } as unknown as LoggerService
+    const logger = { warn: vi.fn() } as unknown as AppLogger
     const models = await new OpenRouterCatalogService(
       root,
       logger,
@@ -235,7 +231,7 @@ describe('OpenRouterCatalogService', () => {
           { status: 200 },
         ),
     )
-    const logger = { warn: vi.fn() } as unknown as LoggerService
+    const logger = { warn: vi.fn() } as unknown as AppLogger
     const models = await new OpenRouterCatalogService(
       root,
       logger,

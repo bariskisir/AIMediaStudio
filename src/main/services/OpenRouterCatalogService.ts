@@ -1,7 +1,3 @@
-/**
- * Discovers OpenRouter media models while retaining a last-successful local cache.
- */
-
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -16,8 +12,8 @@ import {
   type TtsOutputFormat,
 } from '@shared/openrouter'
 import { z } from 'zod'
-import { httpFetch } from '../http/http.fetch'
-import type LoggerService from './LoggerService'
+import { httpFetch } from '../net/HttpClient'
+import type { AppLogger } from '../logging/Logger'
 
 const descriptorSchema = z.union([
   z.object({ type: z.literal('enum'), values: z.array(z.union([z.string(), z.number()])) }),
@@ -93,7 +89,6 @@ const audioCatalogSchema = z.object({
 
 type Fetcher = typeof globalThis.fetch
 
-/** Converts OpenRouter descriptors to renderer-safe primitive values. */
 const normalizeCapabilities = (
   input: Record<string, z.infer<typeof descriptorSchema>> | null | undefined,
 ): Record<string, CapabilityDescriptor> =>
@@ -106,7 +101,6 @@ const normalizeCapabilities = (
     ]),
   )
 
-/** Returns distinct price records ordered by their numeric amount. */
 const normalizePrices = (prices: ModelPrice[]): ModelPrice[] => {
   const distinct = new Map<string, ModelPrice>()
   for (const price of prices) {
@@ -116,7 +110,6 @@ const normalizePrices = (prices: ModelPrice[]): ModelPrice[] => {
   return [...distinct.values()].sort((left, right) => left.amountUsd - right.amountUsd)
 }
 
-/** Converts explicit video SKU semantics to USD without estimating a complete job cost. */
 const normalizeVideoPrice = (sku: string, raw: string | number): ModelPrice | null => {
   const numeric = Number(raw)
   if (!Number.isFinite(numeric)) return null
@@ -144,14 +137,12 @@ const normalizeVideoPrice = (sku: string, raw: string | number): ModelPrice | nu
   return { amountUsd: numeric, unit: sku, billable: 'output_video' }
 }
 
-/** Returns the response formats enforced by known TTS provider adapters. */
 const getTtsResponseFormats = (modelId: string): TtsOutputFormat[] => {
   if (modelId.startsWith('heygen/') || modelId.startsWith('google/')) return ['pcm']
   if (modelId.startsWith('minimax/')) return ['mp3']
   return ['mp3', 'pcm']
 }
 
-/** Returns the playback-speed range only for providers that document speed control. */
 const getTtsSpeedRange = (modelId: string): { min: number; max: number } | null => {
   if (modelId.startsWith('openai/')) return { min: 0.25, max: 4 }
   if (modelId === 'bytedance-seed/seed-audio-1-0') return { min: 0.5, max: 2 }
@@ -162,16 +153,14 @@ export default class OpenRouterCatalogService {
   private readonly cachePath: string
   private readonly memoryCache = new Map<MediaKind, MediaModel[]>()
 
-  /** Creates a public catalog client with injectable transport for deterministic tests. */
   public constructor(
     dataRoot: string,
-    private readonly logger: LoggerService,
+    private readonly logger: AppLogger,
     private readonly fetcher: Fetcher = httpFetch,
   ) {
     this.cachePath = join(dataRoot, 'openrouter-models-v2.json')
   }
 
-  /** Retrieves one media catalog and falls back only to the last successful response. */
   public async getModels(kind: MediaKind, refresh = false): Promise<MediaModel[]> {
     const memory = this.memoryCache.get(kind)
     if (!refresh && memory?.length) return memory
@@ -191,14 +180,12 @@ export default class OpenRouterCatalogService {
     }
   }
 
-  /** Routes one media kind to the dedicated or modality-filtered discovery endpoint. */
   private async fetchModels(kind: MediaKind): Promise<MediaModel[]> {
     if (kind === 'image') return this.fetchImageModels()
     if (kind === 'video') return this.fetchVideoModels()
     return this.fetchAudioModels(kind)
   }
 
-  /** Loads image capabilities and exact per-endpoint pricing with bounded concurrency. */
   private async fetchImageModels(): Promise<MediaModel[]> {
     const response = await this.fetcher(OPENROUTER_IMAGE_MODELS_URL, {
       signal: AbortSignal.timeout(30_000),
@@ -237,7 +224,6 @@ export default class OpenRouterCatalogService {
     return models.sort((left, right) => left.name.localeCompare(right.name))
   }
 
-  /** Retrieves reported image billing lines and whether any endpoint can serve the model. */
   private async fetchImageEndpoint(
     endpointPath: string,
   ): Promise<{ prices: ModelPrice[]; available: boolean } | null> {
@@ -270,7 +256,6 @@ export default class OpenRouterCatalogService {
     }
   }
 
-  /** Normalizes asynchronous video models and exact pricing SKU labels. */
   private async fetchVideoModels(): Promise<MediaModel[]> {
     const response = await this.fetcher(OPENROUTER_VIDEO_MODELS_URL, {
       signal: AbortSignal.timeout(30_000),
@@ -316,7 +301,6 @@ export default class OpenRouterCatalogService {
       .sort((left, right) => left.name.localeCompare(right.name))
   }
 
-  /** Normalizes TTS/STT models and preserves their distinct billing semantics. */
   private async fetchAudioModels(kind: Extract<MediaKind, 'tts' | 'stt'>): Promise<MediaModel[]> {
     const response = await this.fetcher(
       kind === 'tts' ? OPENROUTER_TTS_MODELS_URL : OPENROUTER_STT_MODELS_URL,
@@ -390,7 +374,6 @@ export default class OpenRouterCatalogService {
       .sort((left, right) => left.name.localeCompare(right.name))
   }
 
-  /** Reads enum values from one image capability descriptor. */
   private enumValues(
     source: Record<string, z.infer<typeof descriptorSchema>> | null | undefined,
     key: string,
@@ -399,7 +382,6 @@ export default class OpenRouterCatalogService {
     return descriptor?.type === 'enum' ? descriptor.values.map(String) : []
   }
 
-  /** Writes both in-memory catalogs after a successful refresh. */
   private async persistCache(): Promise<void> {
     const cache = Object.fromEntries(
       await Promise.all(
@@ -412,7 +394,6 @@ export default class OpenRouterCatalogService {
     await writeFile(this.cachePath, `${JSON.stringify(cache, null, 2)}\n`, 'utf8')
   }
 
-  /** Loads a last-successful catalog without treating malformed cache data as authoritative. */
   private async loadCachedModels(kind: MediaKind): Promise<MediaModel[]> {
     try {
       const value = JSON.parse(await readFile(this.cachePath, 'utf8')) as Record<string, unknown>

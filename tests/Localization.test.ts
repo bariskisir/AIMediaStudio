@@ -1,11 +1,7 @@
-/**
- * Verifies getInitialLanguage resolves valid locale codes, that the i18next
- * instance can be initialized, and that all 7 locale files share the same keys.
- */
-
 import { describe, expect, it } from 'vitest'
-import { getInitialLanguage } from '../src/renderer/src/i18n/index'
-import { APP_LOCALES, type AppLocale } from '../src/shared/types'
+import { APP_LOCALES } from '../src/shared/constants'
+import type { AppLocale } from '../src/shared/types'
+import { resolveInitialLocale } from '../src/renderer/src/i18n/index'
 
 import de from '../src/renderer/src/i18n/locales/de'
 import en from '../src/renderer/src/i18n/locales/en'
@@ -45,114 +41,53 @@ const locales: Record<AppLocale, Record<string, unknown>> = {
   ko: ko as unknown as Record<string, unknown>,
 }
 
-describe('getInitialLanguage', () => {
+describe('resolveInitialLocale', () => {
   it('returns en when navigator.language is not in the supported locales', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'jp-JP' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('en')
+    expect(resolveInitialLocale('jp-JP')).toBe('en')
   })
 
   it('returns tr when navigator.language starts with tr', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'tr-TR' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('tr')
+    expect(resolveInitialLocale('tr-TR')).toBe('tr')
   })
 
   it('returns de when navigator.language starts with de', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'de-DE' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('de')
+    expect(resolveInitialLocale('de-DE')).toBe('de')
   })
 
   it('returns fr when navigator.language starts with fr', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'fr-FR' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('fr')
+    expect(resolveInitialLocale('fr-FR')).toBe('fr')
   })
 
   it('returns pt when navigator.language starts with pt', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'pt-BR' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('pt')
+    expect(resolveInitialLocale('pt-BR')).toBe('pt')
   })
 
   it('returns zh when navigator.language starts with zh', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'zh-CN' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('zh')
+    expect(resolveInitialLocale('zh-CN')).toBe('zh')
   })
 
   it('returns es when navigator.language starts with es', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'es-ES' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('es')
+    expect(resolveInitialLocale('es-ES')).toBe('es')
   })
 
   it('returns ru when navigator.language starts with ru', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'ru-RU' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('ru')
+    expect(resolveInitialLocale('ru-RU')).toBe('ru')
   })
 
   it('returns ja when navigator.language starts with ja', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'ja-JP' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('ja')
+    expect(resolveInitialLocale('ja-JP')).toBe('ja')
   })
 
   it('returns ko when navigator.language starts with ko', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'ko-KR' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('ko')
+    expect(resolveInitialLocale('ko-KR')).toBe('ko')
   })
 
   it('returns en when navigator.language is empty', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: '' },
-      writable: true,
-      configurable: true,
-    })
-    expect(getInitialLanguage()).toBe('en')
+    expect(resolveInitialLocale('')).toBe('en')
   })
 
   it('returns a valid AppLocale', () => {
-    Object.defineProperty(globalThis, 'navigator', {
-      value: { language: 'en-US' },
-      writable: true,
-      configurable: true,
-    })
-    const result = getInitialLanguage()
-    expect(APP_LOCALES).toContain(result)
+    expect(APP_LOCALES).toContain(resolveInitialLocale('en-US'))
   })
 })
 
@@ -166,59 +101,10 @@ describe('locale key consistency', () => {
     }
   })
 
-  it('all locales have the same number of leaf keys as English', () => {
+  it('all locales have the same leaf keys as English', () => {
     for (const [locale, resource] of Object.entries(locales)) {
-      const keys = collectKeys(resource)
-      expect(
-        keys.length,
-        `Locale "${locale}" has ${keys.length} keys but English has ${englishKeys.length}`,
-      ).toBe(englishKeys.length)
+      expect(collectKeys(resource).sort(), `Locale "${locale}" key mismatch`).toEqual(englishKeys)
     }
-  })
-
-  it('Turkish has the same keys as English', () => {
-    const trKeys = collectKeys(locales.tr).sort()
-    expect(trKeys).toEqual(englishKeys)
-  })
-
-  it('German has the same keys as English', () => {
-    const deKeys = collectKeys(locales.de).sort()
-    expect(deKeys).toEqual(englishKeys)
-  })
-
-  it('French has the same keys as English', () => {
-    const frKeys = collectKeys(locales.fr).sort()
-    expect(frKeys).toEqual(englishKeys)
-  })
-
-  it('Portuguese has the same keys as English', () => {
-    const ptKeys = collectKeys(locales.pt).sort()
-    expect(ptKeys).toEqual(englishKeys)
-  })
-
-  it('Chinese has the same keys as English', () => {
-    const zhKeys = collectKeys(locales.zh).sort()
-    expect(zhKeys).toEqual(englishKeys)
-  })
-
-  it('Spanish has the same keys as English', () => {
-    const esKeys = collectKeys(locales.es).sort()
-    expect(esKeys).toEqual(englishKeys)
-  })
-
-  it('Russian has the same keys as English', () => {
-    const ruKeys = collectKeys(locales.ru).sort()
-    expect(ruKeys).toEqual(englishKeys)
-  })
-
-  it('Japanese has the same keys as English', () => {
-    const jaKeys = collectKeys(locales.ja).sort()
-    expect(jaKeys).toEqual(englishKeys)
-  })
-
-  it('Korean has the same keys as English', () => {
-    const koKeys = collectKeys(locales.ko).sort()
-    expect(koKeys).toEqual(englishKeys)
   })
 
   it('all locale values are non-empty strings', () => {

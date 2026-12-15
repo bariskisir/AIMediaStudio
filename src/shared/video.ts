@@ -1,8 +1,3 @@
-/**
- * Provides provider-neutral helpers for asynchronous video generation failures.
- */
-
-/** Replaces opaque provider filtering or server failures with an actionable explanation. */
 export const toActionableVideoError = (message: string): string => {
   const serverStatus = /\bHTTP (5\d\d)\b/i.exec(message)?.[1]
   if (serverStatus) {

@@ -1,8 +1,3 @@
-/**
- * Provides provider-neutral speech language choices.
- */
-
-/** Lists broadly used ISO-639-1 speech language codes accepted by the OpenRouter STT contract. */
 export const SPEECH_LANGUAGE_CODES = [
   'af',
   'ar',
@@ -64,13 +59,11 @@ export const SPEECH_LANGUAGE_CODES = [
   'zh',
 ] as const
 
-/** Describes one searchable language control entry. */
 export interface SpeechLanguageOption {
   value: string
   label: string
 }
 
-/** Creates localized, alphabetized STT language choices with automatic detection first. */
 export const createSpeechLanguageOptions = (locale: string): SpeechLanguageOption[] => {
   const displayNames = new Intl.DisplayNames([locale], { type: 'language' })
   const languages = SPEECH_LANGUAGE_CODES.map((code) => ({

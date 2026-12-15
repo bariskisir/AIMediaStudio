@@ -1,7 +1,3 @@
-/**
- * Verifies speech language option generation.
- */
-
 import { describe, expect, it } from 'vitest'
 import { createSpeechLanguageOptions } from '../src/shared/speech'
 

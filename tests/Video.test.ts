@@ -1,7 +1,3 @@
-/**
- * Verifies actionable wording for asynchronous video failures.
- */
-
 import { describe, expect, it } from 'vitest'
 import { toActionableVideoError } from '../src/shared/video'
 

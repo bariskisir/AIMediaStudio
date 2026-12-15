@@ -1,10 +1,7 @@
-/**
- * Verifies that rapid settings writes are serialised without overwriting in-flight updates.
- */
-
 import { describe, expect, it, vi } from 'vitest'
-import SettingsPersistenceQueue from '../src/renderer/src/services/SettingsPersistenceQueue'
-import { DEFAULT_SETTINGS, type AppSettings, type AppSettingsPatch } from '../src/shared/types'
+import { SettingsPersistenceQueue } from '../src/renderer/src/state/SettingsPersistenceQueue'
+import { DEFAULT_SETTINGS } from '../src/shared/defaults'
+import type { AppSettings, AppSettingsPatch } from '../src/shared/types'
 
 describe('SettingsPersistenceQueue', () => {
   it('serialises two concurrent patches so the second sees the first result', async () => {

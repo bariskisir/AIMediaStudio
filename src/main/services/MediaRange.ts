@@ -1,13 +1,8 @@
-/**
- * Parses single HTTP byte ranges used by Chromium media playback and seeking.
- */
-
 export interface MediaByteRange {
   start: number
   end: number
 }
 
-/** Parses one satisfiable byte range and rejects malformed or multi-range requests. */
 export const parseMediaByteRange = (header: string, fileSize: number): MediaByteRange | null => {
   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
   if (!match || fileSize <= 0) return null

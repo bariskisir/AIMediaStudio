@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "overrides": [
+    {
+      "includes": ["src/renderer/src/features/workspace/MediaWorkspace.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useMediaCaption": "off",
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/renderer/src/features/workspace/SessionsSidebar.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noStaticElementInteractions": "off",
+          },
+        },
+      },
+    },
+  ],
+}

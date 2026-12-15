@@ -1,7 +1,3 @@
-/**
- * Implements image, video, speech synthesis, and transcription transport for OpenRouter.
- */
-
 import {
   OPENROUTER_GENERATION_URL,
   OPENROUTER_IMAGES_URL,
@@ -18,7 +14,7 @@ import type {
   VideoGenerationOptions,
 } from '@shared/types'
 import { z } from 'zod'
-import { httpFetch } from '../http/http.fetch'
+import { httpFetch } from '../net/HttpClient'
 
 const imageResponseSchema = z.object({
   data: z.array(
@@ -83,7 +79,6 @@ export interface VideoJobStatus {
   error?: string
 }
 
-/** Contains the raw audio payload returned by the dedicated TTS endpoint. */
 export interface GeneratedSpeechResult {
   bytes: Uint8Array
   mediaType: string
@@ -91,7 +86,6 @@ export interface GeneratedSpeechResult {
   costUsd?: number
 }
 
-/** Contains normalized STT text and any provider-reported final cost. */
 export interface TranscriptionResult {
   text: string
   costUsd?: number
@@ -103,7 +97,6 @@ const PCM_DEFAULT_FORMAT: PcmAudioFormat = {
   bitsPerSample: 16,
 }
 
-/** Reads PCM sample-rate and channel parameters from an audio/pcm content type. */
 const parsePcmFormat = (contentType: string | null): PcmAudioFormat | undefined => {
   if (!contentType) return undefined
   const [rawMediaType, ...parameters] = contentType.split(';')
@@ -137,20 +130,17 @@ const parsePcmFormat = (contentType: string | null): PcmAudioFormat | undefined 
   }
 }
 
-/** Resolves relative polling URLs while rejecting non-OpenRouter origins. */
 const toOpenRouterUrl = (value: string): string => {
   const url = new URL(value, 'https://openrouter.ai')
   if (url.origin !== 'https://openrouter.ai') throw new Error('Untrusted video polling URL.')
   return url.toString()
 }
 
-/** Narrows an unknown value to a plain JSON-style record. */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 
-/** Extracts a provider's actionable message from nested or stringified error payloads. */
 const extractErrorMessage = (value: unknown, depth = 0): string | null => {
   if (depth > 4) return null
   if (typeof value === 'string') {
@@ -171,7 +161,6 @@ const extractErrorMessage = (value: unknown, depth = 0): string | null => {
   return extractErrorMessage(record.error, depth + 1)
 }
 
-/** Reads OpenRouter and upstream-provider error layers without exposing request content. */
 const providerError = async (response: Response): Promise<Error> => {
   const fallback = `OpenRouter request failed with HTTP ${response.status}.`
   try {
@@ -179,9 +168,7 @@ const providerError = async (response: Response): Promise<Error> => {
     let decodedBody: unknown = responseBody
     try {
       decodedBody = JSON.parse(responseBody) as unknown
-    } catch {
-      // Plain-text provider errors remain useful and are handled below.
-    }
+    } catch {}
     const payload = asRecord(decodedBody)
     const error = asRecord(payload?.error)
     const metadata = asRecord(error?.metadata)
@@ -198,15 +185,12 @@ const providerError = async (response: Response): Promise<Error> => {
   }
 }
 
-/** Waits briefly while OpenRouter materializes asynchronous generation accounting metadata. */
 const wait = async (milliseconds: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, milliseconds))
 
 export default class OpenRouterMediaService {
-  /** Creates an API client with injectable Fetch transport for unit tests. */
   public constructor(private readonly fetcher: Fetcher = httpFetch) {}
 
-  /** Sends one non-streaming image request and returns only final buffered images. */
   public async generateImage(
     apiKey: string,
     modelId: string,
@@ -243,7 +227,6 @@ export default class OpenRouterMediaService {
     }
   }
 
-  /** Synthesizes one text input and preserves the provider's raw audio format. */
   public async generateSpeech(
     apiKey: string,
     modelId: string,
@@ -286,7 +269,6 @@ export default class OpenRouterMediaService {
     }
   }
 
-  /** Transcribes one base64 audio input through the dedicated JSON endpoint. */
   public async transcribeAudio(
     apiKey: string,
     modelId: string,
@@ -316,7 +298,6 @@ export default class OpenRouterMediaService {
     }
   }
 
-  /** Submits a dedicated asynchronous video generation job. */
   public async submitVideo(
     apiKey: string,
     modelId: string,
@@ -361,7 +342,6 @@ export default class OpenRouterMediaService {
     }
   }
 
-  /** Polls one known OpenRouter video job without accepting an arbitrary origin. */
   public async pollVideo(apiKey: string, pollingUrl: string): Promise<VideoJobStatus> {
     const url = toOpenRouterUrl(pollingUrl)
     const response = await this.fetcher(url, {
@@ -381,7 +361,6 @@ export default class OpenRouterMediaService {
     }
   }
 
-  /** Retrieves the exact billed cost without failing an otherwise successful TTS response. */
   private async getGenerationCost(
     apiKey: string,
     generationId: string,
@@ -403,14 +382,11 @@ export default class OpenRouterMediaService {
         const metadata = generationMetadataSchema.parse(await response.json()).data
         const costUsd = metadata.total_cost ?? metadata.usage ?? undefined
         if (costUsd !== undefined) return costUsd
-      } catch {
-        // A later attempt may succeed after transient network or metadata parsing delays.
-      }
+      } catch {}
     }
     return undefined
   }
 
-  /** Removes undefined request keys so unsupported optional values are never serialized. */
   private definedOptions(
     options: ImageGenerationOptions | VideoGenerationOptions,
   ): Record<string, unknown> {

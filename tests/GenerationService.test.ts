@@ -1,7 +1,3 @@
-/**
- * Verifies that independent generation submissions complete without a global job lock.
- */
-
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,13 +5,13 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import GenerationService from '../src/main/services/GenerationService'
 import type AudioInputService from '../src/main/services/AudioInputService'
-import type CredentialService from '../src/main/services/CredentialService'
-import type LoggerService from '../src/main/services/LoggerService'
+import type { CredentialStore } from '../src/main/credentials/CredentialStore'
+import type { AppLogger } from '../src/main/logging/Logger'
 import type MediaAssetService from '../src/main/services/MediaAssetService'
 import type OpenRouterCatalogService from '../src/main/services/OpenRouterCatalogService'
 import type OpenRouterMediaService from '../src/main/services/OpenRouterMediaService'
 import type ReferenceImageService from '../src/main/services/ReferenceImageService'
-import StorageService from '../src/main/services/StorageService'
+import { SessionStore } from '../src/main/sessions/SessionStore'
 import type { MediaModel } from '../src/shared/openrouter'
 
 describe('GenerationService', () => {
@@ -27,7 +23,7 @@ describe('GenerationService', () => {
 
   it('allows parallel image jobs and persists both completed sessions', async () => {
     root = await mkdtemp(join(tmpdir(), 'aimedia-generation-'))
-    const storage = new StorageService(root)
+    const storage = new SessionStore(root)
     await storage.initialize()
     const initial = await storage.createSession()
     const model: MediaModel = {
@@ -50,7 +46,7 @@ describe('GenerationService', () => {
     }
     const credential = {
       getApiKey: vi.fn(async () => 'secret-key'),
-    } as unknown as CredentialService
+    } as unknown as CredentialStore
     const catalog = { getModels: vi.fn(async () => [model]) } as unknown as OpenRouterCatalogService
     const references = { claim: vi.fn(async () => []) } as unknown as ReferenceImageService
     const assets = {
@@ -70,14 +66,14 @@ describe('GenerationService', () => {
     } as unknown as OpenRouterMediaService
     const service = new GenerationService(
       storage,
-      { image: credential, video: credential, tts: credential, stt: credential },
+      credential,
       catalog,
       references,
       {} as AudioInputService,
       assets,
       openRouter,
       { onUpdated: vi.fn(), onError: vi.fn() },
-      { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      { error: vi.fn(), warn: vi.fn() } as unknown as AppLogger,
       1,
     )
     const first = await service.generate({
@@ -105,7 +101,7 @@ describe('GenerationService', () => {
 
   it('logs, emits, and explains terminal video filtering failures', async () => {
     root = await mkdtemp(join(tmpdir(), 'aimedia-video-failure-'))
-    const storage = new StorageService(root)
+    const storage = new SessionStore(root)
     await storage.initialize()
     const initial = await storage.createSession()
     const model: MediaModel = {
@@ -128,7 +124,7 @@ describe('GenerationService', () => {
     }
     const credential = {
       getApiKey: vi.fn(async () => 'secret-key'),
-    } as unknown as CredentialService
+    } as unknown as CredentialStore
     const catalog = { getModels: vi.fn(async () => [model]) } as unknown as OpenRouterCatalogService
     const references = { claim: vi.fn(async () => []) } as unknown as ReferenceImageService
     const openRouter = {
@@ -145,10 +141,10 @@ describe('GenerationService', () => {
       })),
     } as unknown as OpenRouterMediaService
     const events = { onUpdated: vi.fn(), onError: vi.fn() }
-    const logger = { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService
+    const logger = { error: vi.fn(), warn: vi.fn() } as unknown as AppLogger
     const service = new GenerationService(
       storage,
-      { image: credential, video: credential, tts: credential, stt: credential },
+      credential,
       catalog,
       references,
       {} as AudioInputService,
@@ -197,7 +193,7 @@ describe('GenerationService', () => {
 
   it('explains transient video provider failures during submission', async () => {
     root = await mkdtemp(join(tmpdir(), 'aimedia-video-transient-'))
-    const storage = new StorageService(root)
+    const storage = new SessionStore(root)
     await storage.initialize()
     const initial = await storage.createSession()
     const model: MediaModel = {
@@ -220,10 +216,10 @@ describe('GenerationService', () => {
     }
     const credential = {
       getApiKey: vi.fn(async () => 'secret-key'),
-    } as unknown as CredentialService
+    } as unknown as CredentialStore
     const service = new GenerationService(
       storage,
-      { image: credential, video: credential, tts: credential, stt: credential },
+      credential,
       { getModels: vi.fn(async () => [model]) } as unknown as OpenRouterCatalogService,
       { claim: vi.fn(async () => []) } as unknown as ReferenceImageService,
       {} as AudioInputService,
@@ -234,7 +230,7 @@ describe('GenerationService', () => {
         }),
       } as unknown as OpenRouterMediaService,
       { onUpdated: vi.fn(), onError: vi.fn() },
-      { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      { error: vi.fn(), warn: vi.fn() } as unknown as AppLogger,
       1,
     )
 
@@ -256,7 +252,7 @@ describe('GenerationService', () => {
 
   it('persists generated TTS audio as a playable session asset', async () => {
     root = await mkdtemp(join(tmpdir(), 'aimedia-tts-generation-'))
-    const storage = new StorageService(root)
+    const storage = new SessionStore(root)
     await storage.initialize()
     const initial = await storage.createSession()
     const model: MediaModel = {
@@ -279,10 +275,10 @@ describe('GenerationService', () => {
     }
     const credential = {
       getApiKey: vi.fn(async () => 'secret-key'),
-    } as unknown as CredentialService
+    } as unknown as CredentialStore
     const service = new GenerationService(
       storage,
-      { image: credential, video: credential, tts: credential, stt: credential },
+      credential,
       { getModels: vi.fn(async () => [model]) } as unknown as OpenRouterCatalogService,
       {} as ReferenceImageService,
       {} as AudioInputService,
@@ -303,7 +299,7 @@ describe('GenerationService', () => {
         })),
       } as unknown as OpenRouterMediaService,
       { onUpdated: vi.fn(), onError: vi.fn() },
-      { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      { error: vi.fn(), warn: vi.fn() } as unknown as AppLogger,
       1,
     )
     const submitted = await service.generate({
@@ -323,7 +319,7 @@ describe('GenerationService', () => {
 
   it('persists STT input metadata and completed transcription text', async () => {
     root = await mkdtemp(join(tmpdir(), 'aimedia-stt-generation-'))
-    const storage = new StorageService(root)
+    const storage = new SessionStore(root)
     await storage.initialize()
     const initial = await storage.createSession()
     const model: MediaModel = {
@@ -346,7 +342,7 @@ describe('GenerationService', () => {
     }
     const credential = {
       getApiKey: vi.fn(async () => 'secret-key'),
-    } as unknown as CredentialService
+    } as unknown as CredentialStore
     const audioInputs = {
       claimToken: vi.fn(async () => ({
         base64: 'UklGRg==',
@@ -361,7 +357,7 @@ describe('GenerationService', () => {
     } as unknown as AudioInputService
     const service = new GenerationService(
       storage,
-      { image: credential, video: credential, tts: credential, stt: credential },
+      credential,
       { getModels: vi.fn(async () => [model]) } as unknown as OpenRouterCatalogService,
       {} as ReferenceImageService,
       audioInputs,
@@ -370,7 +366,7 @@ describe('GenerationService', () => {
         transcribeAudio: vi.fn(async () => ({ text: 'Meeting notes', costUsd: 0.01 })),
       } as unknown as OpenRouterMediaService,
       { onUpdated: vi.fn(), onError: vi.fn() },
-      { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      { error: vi.fn(), warn: vi.fn() } as unknown as AppLogger,
       1,
     )
     const submitted = await service.generate({
@@ -393,7 +389,7 @@ describe('GenerationService', () => {
 
   it('rejects image generation when the model requires reference images', async () => {
     root = await mkdtemp(join(tmpdir(), 'aimedia-image-references-'))
-    const storage = new StorageService(root)
+    const storage = new SessionStore(root)
     await storage.initialize()
     const initial = await storage.createSession()
     const model: MediaModel = {
@@ -416,17 +412,17 @@ describe('GenerationService', () => {
     }
     const credential = {
       getApiKey: vi.fn(async () => 'secret-key'),
-    } as unknown as CredentialService
+    } as unknown as CredentialStore
     const service = new GenerationService(
       storage,
-      { image: credential, video: credential, tts: credential, stt: credential },
+      credential,
       { getModels: vi.fn(async () => [model]) } as unknown as OpenRouterCatalogService,
       {} as ReferenceImageService,
       {} as AudioInputService,
       {} as MediaAssetService,
       {} as OpenRouterMediaService,
       { onUpdated: vi.fn(), onError: vi.fn() },
-      { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      { error: vi.fn(), warn: vi.fn() } as unknown as AppLogger,
       1,
     )
 
@@ -444,7 +440,7 @@ describe('GenerationService', () => {
 
   it('rejects unsupported video frame roles before submission', async () => {
     root = await mkdtemp(join(tmpdir(), 'aimedia-video-frame-roles-'))
-    const storage = new StorageService(root)
+    const storage = new SessionStore(root)
     await storage.initialize()
     const initial = await storage.createSession()
     const model: MediaModel = {
@@ -467,17 +463,17 @@ describe('GenerationService', () => {
     }
     const credential = {
       getApiKey: vi.fn(async () => 'secret-key'),
-    } as unknown as CredentialService
+    } as unknown as CredentialStore
     const service = new GenerationService(
       storage,
-      { image: credential, video: credential, tts: credential, stt: credential },
+      credential,
       { getModels: vi.fn(async () => [model]) } as unknown as OpenRouterCatalogService,
       {} as ReferenceImageService,
       {} as AudioInputService,
       {} as MediaAssetService,
       {} as OpenRouterMediaService,
       { onUpdated: vi.fn(), onError: vi.fn() },
-      { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      { error: vi.fn(), warn: vi.fn() } as unknown as AppLogger,
       1,
     )
 
@@ -495,7 +491,7 @@ describe('GenerationService', () => {
 
   it('falls back to a supported TTS format and clamps advertised speed', async () => {
     root = await mkdtemp(join(tmpdir(), 'aimedia-tts-options-'))
-    const storage = new StorageService(root)
+    const storage = new SessionStore(root)
     await storage.initialize()
     const initial = await storage.createSession()
     const model: MediaModel = {
@@ -518,10 +514,10 @@ describe('GenerationService', () => {
     }
     const credential = {
       getApiKey: vi.fn(async () => 'secret-key'),
-    } as unknown as CredentialService
+    } as unknown as CredentialStore
     const service = new GenerationService(
       storage,
-      { image: credential, video: credential, tts: credential, stt: credential },
+      credential,
       { getModels: vi.fn(async () => [model]) } as unknown as OpenRouterCatalogService,
       {} as ReferenceImageService,
       {} as AudioInputService,
@@ -541,7 +537,7 @@ describe('GenerationService', () => {
         })),
       } as unknown as OpenRouterMediaService,
       { onUpdated: vi.fn(), onError: vi.fn() },
-      { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      { error: vi.fn(), warn: vi.fn() } as unknown as AppLogger,
       1,
     )
 

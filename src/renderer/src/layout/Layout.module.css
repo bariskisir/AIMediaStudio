@@ -1,0 +1,83 @@
+.titlebar {
+  height: 43px;
+  flex: 0 0 43px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 0 7px;
+  border-bottom: 1px solid var(--color-border-soft);
+  background: var(--color-navbar);
+  gap: 8px;
+}
+
+.nativeControls {
+  padding-left: 78px;
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.titleButton {
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  border-radius: 9px;
+}
+
+.titleLogo {
+  width: 27px;
+  height: 27px;
+  border-radius: 7px;
+}
+
+.rightActions {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.navActions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  padding-right: 6px;
+}
+
+.windowControls {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+}
+
+.controlButton {
+  width: 46px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--color-icon);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text-1);
+  }
+}
+
+.closeButton:hover {
+  background: #e81123;
+  color: #ffffff;
+}
